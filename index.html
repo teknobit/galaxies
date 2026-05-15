@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Metaverse - Mega Screen Stage</title>
+    <script src="https://cdn.babylonjs.com/babylon.js"></script>
+    <style>
+        body, html { width: 100%; height: 100%; margin: 0; overflow: hidden; background: #000; }
+        #renderCanvas { width: 100%; height: 100%; outline: none; }
+        #ui { position: absolute; top: 20px; left: 20px; color: #fff; font-family: 'Arial Rounded MT Bold', sans-serif; pointer-events: none; text-shadow: 0 0 10px #ff00ff; z-index: 10; }
+        #instructions { position: absolute; bottom: 20px; width: 100%; text-align: center; color: #00f2ff; font-family: sans-serif; pointer-events: none; text-transform: uppercase; letter-spacing: 2px; z-index: 10; }
+    </style>
+</head>
+<body>
+    <div id="ui">
+        <h1>GALAXY_LIVE_FEED</h1>
+        <p id="status">STREAM: PENDING | SOURCE: VDO_NINJA</p>
+    </div>
+    <div id="instructions">Click the stage to engage the live feed</div>
+    <canvas id="renderCanvas"></canvas>
+
+    <script>
+        const canvas = document.getElementById("renderCanvas");
+        const engine = new BABYLON.Engine(canvas, true);
+
+        const createScene = function () {
+            const scene = new BABYLON.Scene(engine);
+            scene.clearColor = new BABYLON.Color4(0, 0, 0.05, 1);
+
+            // 1. Camera & Lighting
+            const camera = new BABYLON.UniversalCamera("camera", new BABYLON.Vector3(0, 5, -28), scene);
+            camera.setTarget(new BABYLON.Vector3(0, 3, 0));
+            camera.attachControl(canvas, true);
+
+            const hemi = new BABYLON.HemisphericLight("hemi", new BABYLON.Vector3(0, 1, 0), scene);
+            hemi.intensity = 0.7;
+            const gl = new BABYLON.GlowLayer("glow", scene);
+            gl.intensity = 0.6;
+
+            // 2. THE MEGA SCREEN (Optimized Plane)
+            const screen = BABYLON.MeshBuilder.CreatePlane("megaScreen", {
+                width: 16, 
+                height: 9, 
+                sideOrientation: BABYLON.Mesh.DOUBLESIDE 
+            }, scene);
+            screen.position.set(0, 6, 6); 
+
+            const videoMat = new BABYLON.StandardMaterial("videoMat", scene);
+            videoMat.emissiveColor = new BABYLON.Color3(1, 1, 1); // Glowing effect
+            videoMat.backFaceCulling = false;
+            screen.material = videoMat;
+
+            // --- VDO.NINJA LIVE STREAM SETUP ---
+            const vdoNinjaUrl = "https://vdo.ninja/?view=nd5UPd3&autoplay&mute"; 
+
+            // Create hidden video element to feed the texture
+            const videoElement = document.createElement("video");
+            videoElement.crossOrigin = "anonymous"; // Essential for Vercel
+            videoElement.src = vdoNinjaUrl;
+            videoElement.muted = true;
+            videoElement.loop = true;
+            videoElement.playsInline = true;
+
+            const videoTexture = new BABYLON.VideoTexture("video", videoElement, scene, true, true);
+            videoMat.diffuseTexture = videoTexture;
+
+            // Interaction Trigger to Unmute and Play
+            scene.onPointerDown = function () {
+                videoElement.play().then(() => {
+                    videoElement.muted = false;
+                    document.getElementById("status").innerHTML = "STREAM: LIVE | AUDIO: ACTIVE";
+                    document.getElementById("instructions").style.display = "none";
+                }).catch(err => console.log("Stream waiting for interaction..."));
+            };
+
+            // 3. MARIO-STYLE SPEAKERS
+            const pinkMat = new BABYLON.StandardMaterial("pink", scene);
+            pinkMat.diffuseColor = new BABYLON.Color3(1, 0.1, 0.5);
+            const cyanMat = new BABYLON.StandardMaterial("cyan", scene);
+            cyanMat.diffuseColor = new BABYLON.Color3(0, 0.8, 1);
+
+            const createStack = (x) => {
+                for (let i = 0; i < 3; i++) {
+                    const box = BABYLON.MeshBuilder.CreateBox("spk"+i, {size: 3}, scene);
+                    box.position.set(x, 1.5 + (i * 3.2), 0);
+                    box.material = (i % 2 === 0) ? pinkMat : cyanMat;
+                    
+                    const cone = BABYLON.MeshBuilder.CreateCylinder("cone", {diameter: 2.4, height: 0.3}, scene);
+                    cone.parent = box;
+                    cone.rotation.x = Math.PI / 2;
+                    cone.position.z = -1.5;
+                    const cMat = new BABYLON.StandardMaterial("cMat", scene);
+                    cMat.emissiveColor = new BABYLON.Color3(1, 1, 1);
+                    cone.material = cMat;
+                }
+            };
+            createStack(-12);
+            createStack(12);
+
+            // 4. DJ BOOTH & STAGE
+            const booth = BABYLON.MeshBuilder.CreateBox("booth", {width: 5, height: 1.5, depth: 3}, scene);
+            booth.position.y = 0.75;
+            booth.position.z = 2;
+            const bMat = new BABYLON.StandardMaterial("bMat", scene);
+            bMat.diffuseColor = new BABYLON.Color3(1, 0.8, 0); 
+            booth.material = bMat;
+
+            const stage = BABYLON.MeshBuilder.CreateCylinder("stage", {diameter: 25, height: 1}, scene);
+            const stageMat = new BABYLON.StandardMaterial("stageMat", scene);
+            stageMat.diffuseColor = new BABYLON.Color3(0.05, 0.05, 0.15);
+            stage.material = stageMat;
+
+            // 5. STARFIELD
+            const starSystem = new BABYLON.ParticleSystem("stars", 2000, scene);
+            starSystem.particleTexture = new BABYLON.Texture("https://assets.babylonjs.com/textures/flare.png", scene);
+            starSystem.minEmitBox = new BABYLON.Vector3(-200, -200, 150); 
+            starSystem.maxEmitBox = new BABYLON.Vector3(200, 200, 300);
+            starSystem.emitRate = 500;
+            starSystem.start();
+
+            return scene;
+        };
+
+        const scene = createScene();
+        engine.runRenderLoop(() => scene.render());
+        window.addEventListener("resize", () => engine.resize());
+    </script>
+</body>
+</html>
